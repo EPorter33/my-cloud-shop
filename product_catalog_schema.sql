@@ -1,4 +1,4 @@
--- Run once in the Azure SQL database used by the app.
+-- Run in the Azure SQL database used by the app. Safe to rerun for schema updates.
 
 IF COL_LENGTH('dbo.shopusers', 'is_admin') IS NULL
 BEGIN
@@ -21,6 +21,7 @@ BEGIN
             CONSTRAINT DF_shop_products_stock DEFAULT (0),
         is_active bit NOT NULL
             CONSTRAINT DF_shop_products_active DEFAULT (1),
+        image_path nvarchar(255) NULL,
         created_at datetime2 NOT NULL
             CONSTRAINT DF_shop_products_created DEFAULT SYSUTCDATETIME(),
         updated_at datetime2 NOT NULL
@@ -34,6 +35,11 @@ BEGIN
 
     CREATE INDEX IX_shop_products_catalog
         ON dbo.shop_products(is_active, category, name);
+END;
+
+IF COL_LENGTH('dbo.shop_products', 'image_path') IS NULL
+BEGIN
+    ALTER TABLE dbo.shop_products ADD image_path nvarchar(255) NULL;
 END;
 
 IF NOT EXISTS (SELECT 1 FROM dbo.shop_products WHERE name = N'Victorian Brass Pocket Watch')

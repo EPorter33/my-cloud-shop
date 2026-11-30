@@ -2,6 +2,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/products.php';
+require_once __DIR__ . '/product_images.php';
 
 if (!isset($_SESSION['user'])) {
     header('Location: login.php');
@@ -137,7 +138,6 @@ if (is_array($cart)) {
     </div>
 </header>
 <main>
-    <p class="notice">Demo shop: checkout records an order and updates stock. No real payment is taken.</p>
     <?php if ($wishlistError): ?>
         <p role="alert">Wishlist controls are unavailable. Run commerce_schema.sql to enable them.</p>
     <?php endif; ?>
@@ -153,6 +153,12 @@ if (is_array($cart)) {
                 <div class="products">
                     <?php foreach ($categoryProducts as $product): ?>
                         <article class="product">
+                            <?php if (is_string($product['image_path']) && $product['image_path'] !== ''): ?>
+                                <img src="<?= htmlspecialchars(getProductImageUrl($product['image_path']), ENT_QUOTES, 'UTF-8') ?>"
+                                     alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                     loading="lazy"
+                                     style="display: block; width: 100%; max-height: 220px; object-fit: contain;">
+                            <?php endif; ?>
                             <h3><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h3>
                             <p><?= htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8') ?></p>
                             <p class="price">£<?= number_format($product['price_pence'] / 100, 2) ?></p>

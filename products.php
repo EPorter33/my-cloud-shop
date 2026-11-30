@@ -7,7 +7,7 @@ function getShopCategories()
 
 function getShopProducts($connection, $includeInactive = false)
 {
-    $sql = 'SELECT product_id, name, description, category, price_pence, stock_quantity, is_active '
+    $sql = 'SELECT product_id, name, description, category, price_pence, stock_quantity, is_active, image_path '
         . 'FROM dbo.shop_products';
     if (!$includeInactive) {
         $sql .= ' WHERE is_active = 1';
@@ -35,7 +35,8 @@ function getShopProducts($connection, $includeInactive = false)
             'category' => $row['category'],
             'price_pence' => (int) $row['price_pence'],
             'stock_quantity' => (int) $row['stock_quantity'],
-            'is_active' => (bool) $row['is_active']
+            'is_active' => (bool) $row['is_active'],
+            'image_path' => $row['image_path']
         ];
     }
 

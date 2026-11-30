@@ -54,8 +54,9 @@ cart, wishlist, order history, and account management. Stock availability
 refreshes while the catalog is open and is checked again during checkout.
 Users can manage a session-based cart in `cart.php`. Run
 `product_catalog_schema.sql` against the Azure SQL database before deploying
-the catalog changes. Register your account, then promote it to a catalog
-administrator by running this query with your email:
+the catalog changes. If the catalog is already installed, rerun this script to
+add the product image column. Register your account, then promote it to a
+catalog administrator by running this query with your email:
 
 ```sql
 UPDATE dbo.shopusers SET is_admin = 1 WHERE email = N'your-email@example.com';
@@ -64,6 +65,21 @@ UPDATE dbo.shopusers SET is_admin = 1 WHERE email = N'your-email@example.com';
 Sign out and back in after making yourself an administrator. Administrators
 can add and edit products, set stock, assign fixed categories, and deactivate
 products in `manage_products.php`.
+
+## Product images
+
+The catalog supports one image per product. Administrators can upload JPEG,
+PNG, or WebP images up to 5 MB from `manage_products.php`; the shop and
+wishlist display them. Images are stored in Azure Blob Storage.
+
+Configure these Azure App Settings (environment variables) for the PHP app:
+
+- `SHOP_BLOB_CONTAINER_URL` — HTTPS URL of the product-images container, for example `https://account.blob.core.windows.net/product-images`
+- `SHOP_BLOB_UPLOAD_SAS` — container-scoped SAS with create and delete permissions; keep this secret in App Settings and use HTTPS only
+
+Set the container's anonymous access level to **Blob** so shoppers can view
+images without being able to list the container. Enable the PHP cURL and
+Fileinfo extensions, and allow uploads of at least 5 MB in the PHP configuration.
 
 Run `commerce_schema.sql` after `product_catalog_schema.sql` to add order and
 wishlist storage. Customers can save products to a wishlist, choose a clearly

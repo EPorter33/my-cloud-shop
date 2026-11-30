@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/product_images.php';
 
 if (!isset($_SESSION['user'])) {
     header('Location: login.php');
@@ -98,7 +99,7 @@ try {
     $statement = sqlsrv_query(
         $connection,
         'SELECT p.product_id, p.name, p.description, p.category, p.price_pence, '
-            . 'p.stock_quantity, p.is_active '
+            . 'p.stock_quantity, p.is_active, p.image_path '
             . 'FROM dbo.shop_wishlist w JOIN dbo.shop_products p ON p.product_id = w.product_id '
             . 'WHERE w.customer_email = ? ORDER BY p.category, p.name',
         [$customerEmail]
@@ -166,6 +167,12 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
     <?php else: ?>
         <?php foreach ($items as $item): ?>
             <article>
+                <?php if (is_string($item['image_path']) && $item['image_path'] !== ''): ?>
+                    <img src="<?= htmlspecialchars(getProductImageUrl($item['image_path']), ENT_QUOTES, 'UTF-8') ?>"
+                         alt="<?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>"
+                         loading="lazy"
+                         style="display: block; width: 100%; max-width: 320px; max-height: 220px; object-fit: contain;">
+                <?php endif; ?>
                 <h2><?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?></h2>
                 <p><?= htmlspecialchars($item['description'], ENT_QUOTES, 'UTF-8') ?></p>
                 <p>Category: <?= htmlspecialchars($item['category'], ENT_QUOTES, 'UTF-8') ?></p>

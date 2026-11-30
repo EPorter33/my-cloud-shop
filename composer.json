@@ -1,0 +1,18 @@
+{
+    "name": "t/my-cloud-shop",
+    "type": "project",
+    "autoload": {
+        "psr-4": {
+            "T\\MyCloudShop\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Elizabeth",
+            "email": "elizabethporter5@aol.co.uk"
+        }
+    ],
+    "require": {
+        "microsoft/azure-storage-blob": "*"
+    }
+}

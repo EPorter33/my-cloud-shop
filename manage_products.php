@@ -2,6 +2,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/products.php';
+require_once __DIR__ . '/product_images.php';
 
 function renderProductFields($product, $categories)
 {
@@ -13,6 +14,7 @@ function renderProductFields($product, $categories)
         : '';
     $stock = $product['stock_quantity'] ?? 0;
     $isActive = $product['is_active'] ?? true;
+    $imagePath = $product['image_path'] ?? null;
     ?>
     <div class="field">
         <label>Name <input type="text" name="name" maxlength="150" value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>" required></label>
@@ -36,6 +38,16 @@ function renderProductFields($product, $categories)
     </div>
     <div class="field">
         <label>Stock quantity <input type="number" name="stock_quantity" min="0" max="1000000" step="1" value="<?= (int) $stock ?>" required></label>
+    </div>
+    <div class="field">
+        <label>Product image (JPEG, PNG, or WebP; max 5 MB)
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <?php if (is_string($imagePath) && $imagePath !== ''): ?>
+            <img src="<?= htmlspecialchars(getProductImageUrl($imagePath), ENT_QUOTES, 'UTF-8') ?>"
+                 alt="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>"
+                 style="display: block; max-width: 240px; max-height: 180px; margin-top: 8px;">
+        <?php endif; ?>
     </div>
     <div class="field">
         <label>Status
@@ -77,6 +89,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stockText = $_POST['stock_quantity'] ?? '';
     $activeText = $_POST['is_active'] ?? '1';
 
+    $imageUpload = null;
+    if (isset($_FILES['image'])) {
+        $upload = $_FILES['image'];
+        $uploadError = is_array($upload) ? ($upload['error'] ?? null) : null;
+        if (!is_int($uploadError)) {
+            header('Location: manage_products.php?error=image');
+            exit();
+        }
+        if ($uploadError !== UPLOAD_ERR_NO_FILE) {
+            $temporaryPath = $upload['tmp_name'] ?? '';
+            $uploadSize = $upload['size'] ?? 0;
+            if ($uploadError !== UPLOAD_ERR_OK || !is_string($temporaryPath)
+                || !is_uploaded_file($temporaryPath) || !is_int($uploadSize)
+                || $uploadSize < 1 || $uploadSize > 5 * 1024 * 1024) {
+                header('Location: manage_products.php?error=image');
+                exit();
+            }
+
+            $imageInfo = @getimagesize($temporaryPath);
+            if (!class_exists('finfo')) {
+                error_log('The PHP Fileinfo extension is required for product image uploads.');
+                header('Location: manage_products.php?error=image-config');
+                exit();
+            }
+            $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+            $mimeType = $fileInfo->file($temporaryPath);
+            $imageTypes = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp'
+            ];
+            if ($imageInfo === false || !is_string($mimeType)
+                || !isset($imageTypes[$mimeType]) || ($imageInfo['mime'] ?? '') !== $mimeType) {
+                header('Location: manage_products.php?error=image');
+                exit();
+            }
+            $imageUpload = [
+                'temporary_path' => $temporaryPath,
+                'mime_type' => $mimeType,
+                'extension' => $imageTypes[$mimeType]
+            ];
+        }
+    }
+
     $priceIsValid = is_string($priceText)
         && preg_match('/\A(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?\z/', $priceText) === 1;
     $stock = is_string($stockText)
@@ -115,25 +171,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    if ($productId === null) {
+    $oldImagePath = null;
+    if ($productId !== null && $imageUpload !== null) {
         $statement = sqlsrv_query(
             $connection,
-            'INSERT INTO dbo.shop_products (name, description, category, price_pence, stock_quantity, is_active) '
-                . 'VALUES (?, ?, ?, ?, ?, ?)',
-            [$name, $description, $category, $pricePence, $stock, (int) $activeText]
+            'SELECT image_path FROM dbo.shop_products WHERE product_id = ?',
+            [$productId]
+        );
+        if ($statement === false) {
+            error_log('Product image lookup failed: ' . print_r(sqlsrv_errors(), true));
+            sqlsrv_close($connection);
+            header('Location: manage_products.php?error=server');
+            exit();
+        }
+        $existingProduct = sqlsrv_fetch_array($statement, SQLSRV_FETCH_ASSOC);
+        sqlsrv_free_stmt($statement);
+        if ($existingProduct === false) {
+            error_log('Product image result fetch failed: ' . print_r(sqlsrv_errors(), true));
+            sqlsrv_close($connection);
+            header('Location: manage_products.php?error=server');
+            exit();
+        }
+        if ($existingProduct === null) {
+            sqlsrv_close($connection);
+            header('Location: manage_products.php?error=product');
+            exit();
+        }
+        $oldImagePath = $existingProduct['image_path'];
+    }
+
+    $newImagePath = null;
+    if ($imageUpload !== null) {
+        try {
+            $newImagePath = uploadProductImage(
+                $imageUpload['temporary_path'],
+                $imageUpload['mime_type'],
+                $imageUpload['extension']
+            );
+        } catch (RuntimeException $exception) {
+            error_log($exception->getMessage());
+            sqlsrv_close($connection);
+            header('Location: manage_products.php?error=image-storage');
+            exit();
+        }
+    }
+
+    if ($productId === null) {
+        $columns = 'name, description, category, price_pence, stock_quantity, is_active';
+        $placeholders = '?, ?, ?, ?, ?, ?';
+        $parameters = [$name, $description, $category, $pricePence, $stock, (int) $activeText];
+        if ($newImagePath !== null) {
+            $columns .= ', image_path';
+            $placeholders .= ', ?';
+            $parameters[] = $newImagePath;
+        }
+        $statement = sqlsrv_query(
+            $connection,
+            'INSERT INTO dbo.shop_products (' . $columns . ') VALUES (' . $placeholders . ')',
+            $parameters
         );
     } else {
+        $sql = 'UPDATE dbo.shop_products '
+            . 'SET name = ?, description = ?, category = ?, price_pence = ?, stock_quantity = ?, is_active = ?';
+        $parameters = [$name, $description, $category, $pricePence, $stock, (int) $activeText];
+        if ($newImagePath !== null) {
+            $sql .= ', image_path = ?';
+            $parameters[] = $newImagePath;
+        }
+        $sql .= ', updated_at = SYSUTCDATETIME() WHERE product_id = ?';
+        $parameters[] = $productId;
         $statement = sqlsrv_query(
             $connection,
-            'UPDATE dbo.shop_products '
-                . 'SET name = ?, description = ?, category = ?, price_pence = ?, stock_quantity = ?, '
-                . 'is_active = ?, updated_at = SYSUTCDATETIME() WHERE product_id = ?',
-            [$name, $description, $category, $pricePence, $stock, (int) $activeText, $productId]
+            $sql,
+            $parameters
         );
     }
 
     if ($statement === false) {
         error_log('Product save failed: ' . print_r(sqlsrv_errors(), true));
+        if ($newImagePath !== null) {
+            try {
+                deleteProductImage($newImagePath);
+            } catch (RuntimeException $exception) {
+                error_log($exception->getMessage());
+            }
+        }
         sqlsrv_close($connection);
         header('Location: manage_products.php?error=server');
         exit();
@@ -141,7 +263,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     sqlsrv_free_stmt($statement);
     sqlsrv_close($connection);
-    header('Location: manage_products.php?saved=1');
+    $cleanupWarning = false;
+    if ($newImagePath !== null && is_string($oldImagePath) && $oldImagePath !== '') {
+        try {
+            deleteProductImage($oldImagePath);
+        } catch (RuntimeException $exception) {
+            error_log($exception->getMessage());
+            $cleanupWarning = true;
+        }
+    }
+    header('Location: manage_products.php?saved=1' . ($cleanupWarning ? '&warning=image-cleanup' : ''));
     exit();
 }
 
@@ -162,6 +293,10 @@ try {
 $errorMessages = [
     'session' => 'Your session expired. Please try again.',
     'invalid' => 'Check the product details. Price, stock, category, or text is invalid.',
+    'image' => 'Choose a valid JPEG, PNG, or WebP image smaller than 5 MB.',
+    'image-config' => 'The server is missing the PHP Fileinfo extension required to validate images.',
+    'image-storage' => 'The product image could not be saved to Azure Blob Storage.',
+    'product' => 'That product could not be found.',
     'server' => 'The product could not be saved or loaded.'
 ];
 $errorCode = $_GET['error'] ?? '';
@@ -201,11 +336,14 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
     <?php if (isset($_GET['saved'])): ?>
         <p class="success">Product saved.</p>
     <?php endif; ?>
+    <?php if (isset($_GET['warning']) && $_GET['warning'] === 'image-cleanup'): ?>
+        <p class="error">Product saved, but the previous image could not be removed from Azure Blob Storage.</p>
+    <?php endif; ?>
     <?php if ($catalogError): ?>
         <p class="error">The product catalog could not be loaded.</p>
     <?php else: ?>
         <h2>Add a product</h2>
-        <form class="product-form" method="post" action="manage_products.php">
+        <form class="product-form" method="post" action="manage_products.php" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="product_id" value="">
             <?php renderProductFields(null, $categories); ?>
@@ -217,7 +355,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
             <p>No products have been added.</p>
         <?php endif; ?>
         <?php foreach ($products as $product): ?>
-            <form class="product-form" method="post" action="manage_products.php">
+            <form class="product-form" method="post" action="manage_products.php" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="product_id" value="<?= $product['id'] ?>">
                 <?php renderProductFields($product, $categories); ?>
