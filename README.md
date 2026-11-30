@@ -23,6 +23,30 @@ their current password and confirming a new password. There is no email-based
 recovery flow; a user who has forgotten their password needs an administrator
 to help them.
 
+## Microsoft sign-in
+
+The login page has a "Sign in with Microsoft" button, and the Microsoft-hosted
+sign-in step can authenticate an account and return to the app.
+`login-microsoft.php` starts that redirect, but the application-side callback
+is incomplete: `Auth/callback.php` only checks that a `code` parameter exists
+and then signs in the same placeholder user (`Microsoft User`) for every
+account. It does not exchange or validate the code, verify an identity token,
+or retrieve the Microsoft user's profile. The app therefore does not know
+which Microsoft account signed in; do not rely on this flow for secure,
+account-specific authentication.
+
+If Microsoft Entra ID prompts for Microsoft Authenticator, Entra handles that
+MFA challenge during sign-in. The app does not issue or verify Authenticator
+codes, and this MFA setup is separate from exchanging and validating the OAuth
+code in the callback.
+
+The Microsoft client ID, tenant ID, and redirect URI are currently hard-coded
+in `login-microsoft.php`. Although the Entra app registration can have a client
+secret and Microsoft Graph permissions configured, this PHP code does not use
+the secret, exchange the authorization code for tokens, or call Microsoft
+Graph. When completing the integration, keep any client secret in server-side
+environment configuration rather than committing it to the repository.
+
 ## Demo shop
 
 After sign-in, users land on `shop.php`, where the header links to the catalog,
