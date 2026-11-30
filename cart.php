@@ -197,14 +197,14 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
     <title>Your Cart - Antiques Shop</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; color: #222; }
-        header { background: #2c3e50; color: white; padding: 20px; }
+        header { background: #1e5631; color: white; padding: 20px; }
         header h1 { margin: 0; }
         main { max-width: 900px; margin: 30px auto; padding: 0 20px; }
         .message { padding: 12px; border-radius: 5px; margin: 12px 0; }
         .success { background: #d1e7dd; color: #0f5132; }
         .error { background: #f8d7da; color: #842029; }
         .cart-item { background: white; padding: 16px; margin: 12px 0; border-radius: 6px; }
-        button, .link-button { display: inline-block; padding: 9px 14px; border: 0; border-radius: 4px; color: white; background: #007bff; text-decoration: none; cursor: pointer; }
+        button, .link-button { display: inline-block; padding: 9px 14px; border: 0; border-radius: 4px; color: white; background: #198754; text-decoration: none; cursor: pointer; }
         button:disabled { background: #6c757d; cursor: not-allowed; }
         .remove { background: #6c757d; }
     </style>

@@ -31,7 +31,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
         }
 
         .header {
-            background-color: #2c3e50;
+            background-color: #1e5631;
             color: white;
             padding: 20px 0;
             text-align: center;
@@ -71,7 +71,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
         }
 
         .btn {
-            background-color: #007bff;
+            background-color: #198754;
             color: white;
             padding: 10px 20px;
             border: none;
@@ -82,7 +82,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
         }
 
         .btn:hover {
-            background-color: #0056b3;
+            background-color: #146c43;
         }
 
         .error {

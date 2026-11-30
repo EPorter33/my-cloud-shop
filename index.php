@@ -17,7 +17,7 @@ require_once __DIR__ . '/auth.php';
         }
 
         .header {
-            background-color: #2c3e50;
+            background-color: #1e5631;
             color: white;
             padding: 20px 0;
             text-align: center;
@@ -44,7 +44,7 @@ require_once __DIR__ . '/auth.php';
 
         .signup-link {
             display: inline-block;
-            background-color: #007bff;
+            background-color: #198754;
             color: white;
             padding: 12px 30px;
             text-decoration: none;
@@ -54,7 +54,7 @@ require_once __DIR__ . '/auth.php';
         }
 
         .signup-link:hover {
-            background-color: #0056b3;
+            background-color: #146c43;
         }
     </style>
 </head>

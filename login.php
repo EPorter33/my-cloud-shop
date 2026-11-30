@@ -66,7 +66,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
         }
 
         .btn {
-            background: #007bff;
+            background: #198754;
             color: white;
             padding: 10px 20px;
             border: 0;

@@ -177,7 +177,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
     <title>Manage Products - Antiques Shop</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; color: #222; }
-        header { background: #2c3e50; color: white; padding: 20px; }
+        header { background: #1e5631; color: white; padding: 20px; }
         header h1 { margin: 0; }
         main { max-width: 1000px; margin: 30px auto; padding: 0 20px; }
         .product-form { background: white; padding: 20px; margin: 18px 0; border-radius: 8px; }
@@ -186,7 +186,7 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
         input, textarea, select { box-sizing: border-box; max-width: 100%; padding: 8px; }
         input[type="text"], input[type="number"], textarea, select { width: 100%; }
         textarea { min-height: 70px; }
-        button { padding: 10px 16px; border: 0; border-radius: 4px; color: white; background: #007bff; cursor: pointer; }
+        button { padding: 10px 16px; border: 0; border-radius: 4px; color: white; background: #198754; cursor: pointer; }
         .error { padding: 12px; background: #f8d7da; color: #842029; border-radius: 5px; }
         .success { padding: 12px; background: #d1e7dd; color: #0f5132; border-radius: 5px; }
     </style>

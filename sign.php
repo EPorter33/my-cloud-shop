@@ -93,7 +93,7 @@ if ($_POST) {
                 box-sizing: border-box;
             }
             .btn {
-                background-color: #007bff;
+                background-color: #198754;
                 color: white;
                 padding: 10px 20px;
                 border: none;

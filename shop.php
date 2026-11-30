@@ -45,7 +45,7 @@ if (is_array($cart)) {
     <title>Shop Antiques - Antiques Shop</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; color: #222; }
-        header { background: #2c3e50; color: white; padding: 20px; }
+        header { background: #1e5631; color: white; padding: 20px; }
         .header-content { max-width: 1000px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
         header h1 { margin: 0; }
         .top-nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
@@ -57,7 +57,7 @@ if (is_array($cart)) {
         .products { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
         .product { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
         .price { font-weight: bold; font-size: 1.2em; }
-        button, .link-button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 4px; color: white; background: #007bff; text-decoration: none; cursor: pointer; }
+        button, .link-button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 4px; color: white; background: #198754; text-decoration: none; cursor: pointer; }
         button:disabled { background: #6c757d; cursor: not-allowed; }
         @media (max-width: 600px) {
             .header-content { align-items: flex-start; flex-direction: column; }

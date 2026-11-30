@@ -55,7 +55,7 @@ input[type="password"] {
 }
 
 .btn {
-    background-color: #007bff;
+    background-color: #198754;
     color: white;
     padding: 10px 20px;
     border: none;
@@ -66,5 +66,5 @@ input[type="password"] {
 }
 
 .btn:hover {
-    background-color: #0056b3;
+    background-color: #146c43;
 }

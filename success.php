@@ -18,7 +18,7 @@
         }
 
         .header {
-            background-color: #2c3e50;
+            background-color: #1e5631;
             color: white;
             padding: 20px 0;
             text-align: center;
@@ -44,7 +44,7 @@
 
         .btn {
             display: inline-block;
-            background-color: #007bff;
+            background-color: #198754;
             color: white;
             padding: 10px 20px;
             text-decoration: none;
@@ -53,7 +53,7 @@
         }
 
         .btn:hover {
-            background-color: #0056b3;
+            background-color: #146c43;
         }
 
         .btn-success {
