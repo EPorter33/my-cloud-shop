@@ -10,9 +10,12 @@ if (!isset($_SESSION['user'])) {
 
 $products = [];
 $catalogError = false;
+$wishlistProductIds = [];
+$wishlistError = false;
+$stockFeed = isset($_GET['stock_feed']);
 try {
     $connection = getDatabaseConnection();
-    $products = getShopProducts($connection);
+    $products = getShopProducts($connection, $stockFeed);
     sqlsrv_close($connection);
 } catch (RuntimeException $exception) {
     error_log($exception->getMessage());
@@ -20,6 +23,56 @@ try {
         sqlsrv_close($connection);
     }
     $catalogError = true;
+}
+
+if (!$catalogError && !$stockFeed) {
+    try {
+        $connection = getDatabaseConnection();
+        $statement = sqlsrv_query(
+            $connection,
+            'SELECT product_id FROM dbo.shop_wishlist WHERE customer_email = ?',
+            [$_SESSION['user']['email']]
+        );
+        if ($statement === false) {
+            throw new RuntimeException('Wishlist lookup failed: ' . print_r(sqlsrv_errors(), true));
+        }
+        while (($row = sqlsrv_fetch_array($statement, SQLSRV_FETCH_ASSOC)) !== null) {
+            if ($row === false) {
+                $errors = sqlsrv_errors();
+                sqlsrv_free_stmt($statement);
+                throw new RuntimeException('Wishlist result fetch failed: ' . print_r($errors, true));
+            }
+            $wishlistProductIds[] = (int) $row['product_id'];
+        }
+        sqlsrv_free_stmt($statement);
+        sqlsrv_close($connection);
+    } catch (RuntimeException $exception) {
+        error_log($exception->getMessage());
+        if (isset($connection) && is_resource($connection)) {
+            sqlsrv_close($connection);
+        }
+        $wishlistError = true;
+    }
+}
+
+if ($stockFeed) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    if ($catalogError) {
+        http_response_code(500);
+        echo json_encode(['error' => 'Stock is temporarily unavailable.']);
+    } else {
+        $stock = [];
+        foreach ($products as $product) {
+            $stock[] = [
+                'id' => $product['id'],
+                'quantity' => $product['stock_quantity'],
+                'active' => $product['is_active']
+            ];
+        }
+        echo json_encode(['products' => $stock]);
+    }
+    exit();
 }
 
 $groupedProducts = [];
@@ -74,6 +127,8 @@ if (is_array($cart)) {
         <nav class="top-nav" aria-label="Main navigation">
             <a href="shop.php">Browse</a>
             <a href="cart.php">Cart (<?= $cartCount ?>)</a>
+            <a href="wishlist.php">Wishlist</a>
+            <a href="orders.php">Orders</a>
             <a href="account.php">Manage account</a>
             <?php if (!empty($_SESSION['user']['is_admin'])): ?>
                 <a href="manage_products.php">Manage catalog</a>
@@ -82,7 +137,11 @@ if (is_array($cart)) {
     </div>
 </header>
 <main>
-    <p class="notice">Demo shop: checkout updates stock but does not take payment or save an order.</p>
+    <p class="notice">Demo shop: checkout records an order and updates stock. No real payment is taken.</p>
+    <?php if ($wishlistError): ?>
+        <p role="alert">Wishlist controls are unavailable. Run commerce_schema.sql to enable them.</p>
+    <?php endif; ?>
+    <p id="stock-feed-error" role="alert" hidden>Live stock updates are temporarily unavailable. Refresh to try again.</p>
     <?php if ($catalogError): ?>
         <p role="alert">The product catalog could not be loaded.</p>
     <?php elseif (!$groupedProducts): ?>
@@ -97,13 +156,28 @@ if (is_array($cart)) {
                             <h3><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h3>
                             <p><?= htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8') ?></p>
                             <p class="price">£<?= number_format($product['price_pence'] / 100, 2) ?></p>
-                            <p><?= $product['stock_quantity'] ?> in stock</p>
+                            <p data-stock-for="<?= $product['id'] ?>">
+                                <?= $product['stock_quantity'] ?> in stock
+                            </p>
                             <form method="post" action="cart.php">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                 <input type="hidden" name="action" value="add">
                                 <input type="hidden" name="product_id" value="<?= $product['id'] ?>">
-                                <button type="submit" <?= $product['stock_quantity'] < 1 ? 'disabled' : '' ?>>Add to cart</button>
+                                <button type="submit" data-add-for="<?= $product['id'] ?>" <?= $product['stock_quantity'] < 1 ? 'disabled' : '' ?>>Add to cart</button>
                             </form>
+                            <?php if (!$wishlistError): ?>
+                                <form method="post" action="wishlist.php">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="product_id" value="<?= $product['id'] ?>">
+                                    <?php if (in_array($product['id'], $wishlistProductIds, true)): ?>
+                                        <input type="hidden" name="action" value="remove">
+                                        <button type="submit">Remove from wishlist</button>
+                                    <?php else: ?>
+                                        <input type="hidden" name="action" value="add">
+                                        <button type="submit">Add to wishlist</button>
+                                    <?php endif; ?>
+                                </form>
+                            <?php endif; ?>
                         </article>
                     <?php endforeach; ?>
                 </div>
@@ -112,5 +186,37 @@ if (is_array($cart)) {
     <?php endif; ?>
     <p><a href="index.php">Back to home</a></p>
 </main>
+<script>
+(() => {
+    const errorMessage = document.getElementById('stock-feed-error');
+
+    async function refreshStock() {
+        try {
+            const response = await fetch('shop.php?stock_feed=1', { cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error('Stock request failed.');
+            }
+            const result = await response.json();
+            for (const product of result.products) {
+                const stock = document.querySelector(`[data-stock-for="${product.id}"]`);
+                const addButton = document.querySelector(`[data-add-for="${product.id}"]`);
+                if (stock) {
+                    stock.textContent = product.active
+                        ? `${product.quantity} in stock`
+                        : 'No longer available';
+                }
+                if (addButton) {
+                    addButton.disabled = !product.active || product.quantity < 1;
+                }
+            }
+            errorMessage.hidden = true;
+        } catch (error) {
+            errorMessage.hidden = false;
+        }
+    }
+
+    window.setInterval(refreshStock, 15000);
+})();
+</script>
 </body>
 </html>

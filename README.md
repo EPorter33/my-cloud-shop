@@ -25,11 +25,13 @@ to help them.
 
 ## Demo shop
 
-After sign-in, users land on `shop.php`, where the header links to browsing,
-the cart, and account management. Users can manage a session-based cart in
-`cart.php`. Run `product_catalog_schema.sql` against the Azure SQL
-database before deploying the catalog changes. Register your account, then
-promote it to a catalog administrator by running this query with your email:
+After sign-in, users land on `shop.php`, where the header links to the catalog,
+cart, wishlist, order history, and account management. Stock availability
+refreshes while the catalog is open and is checked again during checkout.
+Users can manage a session-based cart in `cart.php`. Run
+`product_catalog_schema.sql` against the Azure SQL database before deploying
+the catalog changes. Register your account, then promote it to a catalog
+administrator by running this query with your email:
 
 ```sql
 UPDATE dbo.shopusers SET is_admin = 1 WHERE email = N'your-email@example.com';
@@ -37,6 +39,13 @@ UPDATE dbo.shopusers SET is_admin = 1 WHERE email = N'your-email@example.com';
 
 Sign out and back in after making yourself an administrator. Administrators
 can add and edit products, set stock, assign fixed categories, and deactivate
-products in `manage_products.php`. Product availability is read from the
-database, and demo checkout deducts stock in a transaction. It does not collect
-payment details or save orders.
+products in `manage_products.php`.
+
+Run `commerce_schema.sql` after `product_catalog_schema.sql` to add order and
+wishlist storage. Customers can save products to a wishlist, choose a clearly
+labeled simulated payment method at checkout, and view order status in
+`orders.php`. The simulated checkout validates the chosen method and records an
+order while deducting stock in one database transaction. It never requests card
+details or contacts a payment provider. Administrators can update an order's
+status from the same order page; customers see status changes refresh while
+their order page is open.

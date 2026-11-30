@@ -81,6 +81,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'checkout' && $_SESSION['shopping_cart']) {
+        $paymentMethod = $_POST['payment_method'] ?? '';
+        $paymentMethods = ['demo_card', 'demo_wallet', 'demo_bank_transfer'];
+        if (!is_string($paymentMethod) || !in_array($paymentMethod, $paymentMethods, true)) {
+            sqlsrv_close($connection);
+            header('Location: cart.php?error=payment');
+            exit();
+        }
+
         if (!sqlsrv_begin_transaction($connection)) {
             error_log('Checkout transaction could not start: ' . print_r(sqlsrv_errors(), true));
             sqlsrv_close($connection);
@@ -88,6 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
+        $orderItems = [];
+        $orderTotalPence = 0;
         foreach ($_SESSION['shopping_cart'] as $cartProductId => $quantity) {
             $cartProductId = filter_var($cartProductId, FILTER_VALIDATE_INT);
             if ($cartProductId === false || !is_int($quantity) || $quantity < 1 || $quantity > 99) {
@@ -101,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $connection,
                 'UPDATE dbo.shop_products '
                     . 'SET stock_quantity = stock_quantity - ?, updated_at = SYSUTCDATETIME() '
-                    . 'OUTPUT INSERTED.product_id '
+                    . 'OUTPUT INSERTED.product_id, INSERTED.name, INSERTED.price_pence '
                     . 'WHERE product_id = ? AND is_active = 1 AND stock_quantity >= ?',
                 [$quantity, $cartProductId, $quantity]
             );
@@ -128,6 +138,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: cart.php?error=stock');
                 exit();
             }
+
+            $unitPricePence = (int) $updatedProduct['price_pence'];
+            $itemTotalPence = $unitPricePence * $quantity;
+            $orderItems[] = [
+                'product_id' => (int) $updatedProduct['product_id'],
+                'product_name' => $updatedProduct['name'],
+                'quantity' => $quantity,
+                'unit_price_pence' => $unitPricePence,
+                'item_total_pence' => $itemTotalPence
+            ];
+            $orderTotalPence += $itemTotalPence;
+        }
+
+        $customerEmail = $_SESSION['user']['email'] ?? '';
+        $customerName = $_SESSION['user']['name'] ?? '';
+        if (!is_string($customerEmail) || !is_string($customerName)
+            || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+            sqlsrv_rollback($connection);
+            sqlsrv_close($connection);
+            error_log('Checkout user details are missing or invalid.');
+            header('Location: cart.php?error=server');
+            exit();
+        }
+
+        $statement = sqlsrv_query(
+            $connection,
+            'INSERT INTO dbo.shop_orders '
+                . '(customer_email, customer_name, total_pence, payment_method, payment_status, order_status) '
+                . 'OUTPUT INSERTED.order_id VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                $customerEmail,
+                $customerName,
+                $orderTotalPence,
+                $paymentMethod,
+                'simulated_approved',
+                'processing'
+            ]
+        );
+        if ($statement === false) {
+            error_log('Order creation failed: ' . print_r(sqlsrv_errors(), true));
+            sqlsrv_rollback($connection);
+            sqlsrv_close($connection);
+            header('Location: cart.php?error=server');
+            exit();
+        }
+
+        $createdOrder = sqlsrv_fetch_array($statement, SQLSRV_FETCH_ASSOC);
+        sqlsrv_free_stmt($statement);
+        if ($createdOrder === false || $createdOrder === null) {
+            error_log('Order creation result could not be read: ' . print_r(sqlsrv_errors(), true));
+            sqlsrv_rollback($connection);
+            sqlsrv_close($connection);
+            header('Location: cart.php?error=server');
+            exit();
+        }
+        $orderId = (int) $createdOrder['order_id'];
+
+        foreach ($orderItems as $orderItem) {
+            $statement = sqlsrv_query(
+                $connection,
+                'INSERT INTO dbo.shop_order_items '
+                    . '(order_id, product_id, product_name, quantity, unit_price_pence, item_total_pence) '
+                    . 'VALUES (?, ?, ?, ?, ?, ?)',
+                [
+                    $orderId,
+                    $orderItem['product_id'],
+                    $orderItem['product_name'],
+                    $orderItem['quantity'],
+                    $orderItem['unit_price_pence'],
+                    $orderItem['item_total_pence']
+                ]
+            );
+            if ($statement === false) {
+                error_log('Order item creation failed: ' . print_r(sqlsrv_errors(), true));
+                sqlsrv_rollback($connection);
+                sqlsrv_close($connection);
+                header('Location: cart.php?error=server');
+                exit();
+            }
+            sqlsrv_free_stmt($statement);
         }
 
         if (!sqlsrv_commit($connection)) {
@@ -140,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         sqlsrv_close($connection);
         $_SESSION['shopping_cart'] = [];
-        header('Location: cart.php?checkout=1');
+        header('Location: orders.php?placed=' . $orderId);
         exit();
     }
 
@@ -181,6 +271,7 @@ foreach ($_SESSION['shopping_cart'] as $productId => $quantity) {
 $errorMessages = [
     'session' => 'Your session expired. Please try again.',
     'stock' => 'The requested quantity is not available. Check the current stock and update your cart.',
+    'payment' => 'Choose one of the simulated payment methods to continue.',
     'invalid' => 'That cart action could not be completed.',
     'server' => 'The cart could not be processed right now.'
 ];
@@ -214,9 +305,6 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
 <main>
     <?php if (isset($_GET['added'])): ?>
         <p class="message success">Item added to your cart.</p>
-    <?php endif; ?>
-    <?php if (isset($_GET['checkout'])): ?>
-        <p class="message success">Demo checkout complete. Stock has been updated. No payment was taken and no order was saved.</p>
     <?php endif; ?>
     <?php if ($error !== ''): ?>
         <p class="message error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
@@ -259,9 +347,16 @@ $error = is_string($errorCode) && isset($errorMessages[$errorCode])
             </article>
         <?php endforeach; ?>
         <h2>Total: £<?= number_format($totalPence / 100, 2) ?></h2>
+        <p>Demo payments only. No card details are requested and no payment is processed.</p>
         <form method="post" action="cart.php">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="action" value="checkout">
+            <fieldset>
+                <legend>Choose a simulated payment method</legend>
+                <label><input type="radio" name="payment_method" value="demo_card" required> Demo card</label><br>
+                <label><input type="radio" name="payment_method" value="demo_wallet"> Demo wallet</label><br>
+                <label><input type="radio" name="payment_method" value="demo_bank_transfer"> Demo bank transfer</label>
+            </fieldset>
             <button type="submit" <?= $canCheckout ? '' : 'disabled' ?>>Complete demo checkout</button>
         </form>
     <?php endif; ?>

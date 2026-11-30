@@ -31,9 +31,11 @@ $passwordMessage = is_string($passwordStatus) && isset($passwordMessages[$passwo
         <h1>Your account</h1>
         <p>Welcome, <?= htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8') ?>.</p>
         <p><?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') ?></p>
-        <p><a href="shop.php">Browse items</a> | <a href="cart.php">View cart</a></p>
+        <p><a href="shop.php">Browse items</a> | <a href="cart.php">View cart</a>
+            | <a href="wishlist.php">Wishlist</a> | <a href="orders.php">Your orders</a></p>
         <?php if (!empty($user['is_admin'])): ?>
-            <p><a href="manage_products.php">Manage product catalog</a></p>
+            <p><a href="manage_products.php">Manage product catalog</a>
+                | <a href="orders.php">Manage order statuses</a></p>
         <?php endif; ?>
         <section>
             <h2>Change your password</h2>
