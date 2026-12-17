@@ -70,7 +70,7 @@ require_once __DIR__ . '/auth.php';
 <div class="container">
     <div class="welcome-text">
         <h2>Welcome to my Antiques Shop</h2>
-        <p>Join our community today to access exclusive deals and features!</p>
+        <p>The home of unique antiques from across the world!</p>
 
         <?php if (isset($_SESSION['user'])): ?>
             <p>Welcome, <?= htmlspecialchars($_SESSION['user']['name'], ENT_QUOTES, 'UTF-8') ?>.</p>
