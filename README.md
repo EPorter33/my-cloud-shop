@@ -1,4 +1,27 @@
-# My Cloud Shop
+# My Antiques Shop
+
+A PHP antiques catalog and shopping application backed by Azure SQL and Azure
+Blob Storage. It includes account registration and login, product browsing,
+cart and wishlist management, order history, and administrator product and
+order management.
+
+## Features
+
+- User registration and password-based sign-in
+- Microsoft sign-in entry point
+- Antiques catalog with category filtering and live stock updates
+- Session-based cart and simulated checkout
+- Customer wishlist and order history
+- Product image uploads to Azure Blob Storage
+- Administrator tools for products and order statuses
+
+## Requirements
+
+- PHP 8.3 or later
+- Composer
+- PHP SQLSRV, cURL, and Fileinfo extensions
+- Azure SQL Database
+- Azure Blob Storage container for product images
 
 ## Login and registration
 
@@ -47,7 +70,7 @@ the secret, exchange the authorization code for tokens, or call Microsoft
 Graph. When completing the integration, keep any client secret in server-side
 environment configuration rather than committing it to the repository.
 
-## Demo shop
+## Antiques shop setup
 
 After sign-in, users land on `shop.php`, where the header links to the catalog,
 cart, wishlist, order history, and account management. Stock availability
@@ -65,6 +88,22 @@ UPDATE dbo.shopusers SET is_admin = 1 WHERE email = N'your-email@example.com';
 Sign out and back in after making yourself an administrator. Administrators
 can add and edit products, set stock, assign fixed categories, and deactivate
 products in `manage_products.php`.
+
+Install PHP dependencies with Composer:
+
+```bash
+composer install
+```
+
+For local development, start the PHP development server from the repository
+root:
+
+```bash
+php -S localhost:8000
+```
+
+Open `http://localhost:8000/` and confirm that all required environment
+variables are configured before using database-backed pages.
 
 ## Product images
 
